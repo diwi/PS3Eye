@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Builds the PS3Eye Java library.
+
+  Usage:
+    ant deps   download the pure-Java dependencies into lib/
+    ant jar    compile everything and create build/PS3Eye.jar
+    ant clean  remove build output
+
+  Native usb4java libraries for the other supported platforms (Windows,
+  Linux, macOS Intel) are NOT bundled by this build. Add the matching
+  libusb4java classifier JARs from Maven Central to the classpath for those
+  platforms:
+    org/usb4java/libusb4java/1.3.0/libusb4java-1.3.0-<classifier>.jar
+
+  macOS Apple Silicon (darwin-aarch64) is included in this repository under
+  src/org/usb4java/darwin-aarch64/ and is copied into the JAR automatically.
+-->
+<project name="PS3Eye" default="jar" basedir=".">
+
+  <property name="src.dir"         value="src"/>
+  <property name="build.dir"       value="build"/>
+  <property name="classes.dir"     value="${build.dir}/classes"/>
+  <property name="jar.file"        value="${build.dir}/PS3Eye.jar"/>
+  <property name="lib.dir"         value="lib"/>
+
+  <property name="usb4java.jar"    value="${lib.dir}/usb4java-1.3.0.jar"/>
+  <property name="commons.jar"     value="${lib.dir}/commons-lang3-3.8.1.jar"/>
+  <property name="processing.jar"  value="${lib.dir}/processing-core-3.3.7.jar"/>
+
+  <property name="usb4java.url"
+            value="https://repo1.maven.org/maven2/org/usb4java/usb4java/1.3.0/usb4java-1.3.0.jar"/>
+  <property name="commons.url"
+            value="https://repo1.maven.org/maven2/org/apache/commons/commons-lang3/3.8.1/commons-lang3-3.8.1.jar"/>
+  <property name="processing.url"
+            value="https://repo1.maven.org/maven2/org/processing/core/3.3.7/core-3.3.7.jar"/>
+
+  <target name="init">
+    <mkdir dir="${build.dir}"/>
+    <mkdir dir="${classes.dir}"/>
+    <mkdir dir="${lib.dir}"/>
+  </target>
+
+  <target name="deps" depends="init" description="Download build dependencies">
+    <get src="${usb4java.url}"   dest="${usb4java.jar}"   skipexisting="true" usetimestamp="true"/>
+    <get src="${commons.url}"    dest="${commons.jar}"    skipexisting="true" usetimestamp="true"/>
+    <get src="${processing.url}" dest="${processing.jar}" skipexisting="true" usetimestamp="true"/>
+  </target>
+
+  <target name="compile" depends="deps" description="Compile Java sources and copy native resources">
+    <available property="processing.present" file="${processing.jar}" type="file"/>
+
+    <javac srcdir="${src.dir}" destdir="${classes.dir}"
+           source="8" target="8" encoding="UTF-8"
+           debug="true" includeantruntime="false">
+      <classpath>
+        <pathelement location="${usb4java.jar}"/>
+        <pathelement location="${commons.jar}"/>
+      </classpath>
+      <include name="com/thomasdiewald/ps3eye/**/*.java"/>
+      <exclude name="com/thomasdiewald/ps3eye/PS3EyeP5.java"/>
+    </javac>
+
+    <antcall target="compile-processing"/>
+
+    <!-- Native libraries are classpath resources, not Java sources. -->
+    <copy todir="${classes.dir}">
+      <fileset dir="${src.dir}" excludes="**/*.java"/>
+    </copy>
+  </target>
+
+  <target name="compile-processing" if="processing.present"
+          description="Compile the Processing wrapper when Processing core is available">
+    <javac srcdir="${src.dir}" destdir="${classes.dir}"
+           source="8" target="8" encoding="UTF-8"
+           debug="true" includeantruntime="false">
+      <classpath>
+        <pathelement location="${usb4java.jar}"/>
+        <pathelement location="${commons.jar}"/>
+        <pathelement location="${processing.jar}"/>
+      </classpath>
+      <include name="com/thomasdiewald/ps3eye/PS3EyeP5.java"/>
+    </javac>
+  </target>
+
+  <target name="jar" depends="compile" description="Create build/PS3Eye.jar">
+    <jar destfile="${jar.file}" basedir="${classes.dir}"/>
+    <echo message="Built ${jar.file}"/>
+  </target>
+
+  <target name="clean" description="Remove build output">
+    <delete dir="${build.dir}"/>
+  </target>
+
+</project>
